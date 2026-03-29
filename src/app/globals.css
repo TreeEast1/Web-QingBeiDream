@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f5f2f8;
+  --foreground: #241c33;
+  --brand: #6d2f78;
+  --brand-strong: #4d1f5b;
+  --brand-accent: #cda85c;
+  --ink: #251a32;
+  --muted: #6f6881;
+  --line: rgba(53, 38, 74, 0.12);
+  --soft: #efe9f4;
+  --panel: linear-gradient(135deg, rgba(255, 255, 255, 0.82) 0%, rgba(241, 231, 247, 0.95) 100%);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Source Han Sans SC", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif;
+  --font-serif: "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background:
+    radial-gradient(circle at top left, rgba(109, 47, 120, 0.18), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(205, 168, 92, 0.18), transparent 22%),
+    linear-gradient(180deg, #f7f3fa 0%, #f2eef7 55%, #ebe5f2 100%);
+  color: var(--foreground);
+  font-family: var(--font-sans), sans-serif;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::selection {
+  background: rgba(109, 47, 120, 0.22);
+}
+
+.app-grid {
+  background-image:
+    linear-gradient(rgba(109, 47, 120, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(109, 47, 120, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+}

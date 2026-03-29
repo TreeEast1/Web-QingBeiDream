@@ -1,0 +1,546 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleKey {
+  SUPER_ADMIN
+  REVIEW_ADMIN
+  RESEARCH_EDITOR
+  VIEWER
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  RETURNED
+}
+
+enum SourceAccessStatus {
+  UNKNOWN
+  ACCESSIBLE
+  BROKEN
+  RESTRICTED
+}
+
+enum ChangeActionType {
+  CREATE
+  UPDATE
+  DELETE
+  SUBMIT
+  REVIEW
+  BULK_UPDATE
+  IMPORT
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  key         RoleKey  @unique
+  name        String   @unique
+  description String?
+  permissions Json
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  users       User[]
+
+  @@map("roles")
+}
+
+model User {
+  id           String               @id @default(cuid())
+  name         String
+  email        String               @unique
+  passwordHash String               @map("password_hash")
+  roleId       String               @map("role_id")
+  role         Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  isActive     Boolean              @default(true) @map("is_active")
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+  accounts     Account[]
+  sessions     Session[]
+  sources      Source[]             @relation("SourceCreator")
+  reviews      ReviewRecord[]       @relation("ReviewReviewer")
+  completeness SchoolCompleteness[] @relation("CompletenessChecker")
+  assignments  SchoolAssignment[]
+  changeLogs   ChangeLog[]          @relation("ChangeOperator")
+
+  @@map("users")
+}
+
+model DictionaryCategory {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  name        String           @unique
+  description String?
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  items       DictionaryItem[]
+
+  @@map("dictionary_categories")
+}
+
+model DictionaryItem {
+  id          String             @id @default(cuid())
+  categoryId  String             @map("category_id")
+  category    DictionaryCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  label       String
+  value       String
+  color       String?
+  sortOrder   Int                @default(0) @map("sort_order")
+  isActive    Boolean            @default(true) @map("is_active")
+  description String?
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+
+  @@unique([categoryId, value])
+  @@map("dictionary_items")
+}
+
+model School {
+  id                  String               @id @default(cuid()) @map("school_id")
+  schoolName          String               @unique @map("school_name")
+  city                String?
+  province            String?
+  level               String?
+  department          String?
+  officialSite        String?              @map("official_site")
+  strongBaseSite      String?              @map("strong_base_site")
+  contactPhone        String?              @map("contact_phone")
+  contactEmail        String?              @map("contact_email")
+  enrollmentStartYear Int?                 @map("enrollment_start_year")
+  trainingFeature     String?              @map("training_feature")
+  hasBookSystem       Boolean              @default(false) @map("has_book_system")
+  hasMentorSystem     Boolean              @default(false) @map("has_mentor_system")
+  hasBenboLink        Boolean              @default(false) @map("has_benbo_link")
+  note                String?
+  createdById         String?              @map("created_by_id")
+  updatedById         String?              @map("updated_by_id")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+  majors              Major[]
+  enrollmentPlans     EnrollmentPlan[]
+  examArrangements    ExamArrangement[]
+  examSubjects        ExamSubject[]
+  questionRecalls     QuestionRecall[]
+  scoreLines          ScoreLine[]
+  policyChanges       PolicyChange[]
+  admissionProcesses  AdmissionProcess[]
+  completenessRecords SchoolCompleteness[]
+  yearSummaries       SchoolYearSummary[]
+  sourceBindings      SourceBinding[]
+  assignments         SchoolAssignment[]
+  tags                SchoolTagRelation[]
+
+  @@index([province])
+  @@map("schools")
+}
+
+model Major {
+  id                 String   @id @default(cuid())
+  schoolId           String   @map("school_id")
+  school             School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year               Int
+  majorGroup         String?  @map("major_group")
+  majorName          String   @map("major_name")
+  subjectRequirement String?  @map("subject_requirement")
+  isLiberalArts      Boolean  @default(false) @map("is_liberal_arts")
+  isScience          Boolean  @default(false) @map("is_science")
+  trainingFeature    String?  @map("training_feature")
+  remarks            String?
+  sourceLink         String?  @map("source_link")
+  workflowStatus     String   @default("草稿") @map("workflow_status")
+  createdById        String?  @map("created_by_id")
+  updatedById        String?  @map("updated_by_id")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@index([schoolId, year])
+  @@map("majors")
+}
+
+model EnrollmentPlan {
+  id              String   @id @default(cuid())
+  schoolId        String   @map("school_id")
+  school          School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year            Int
+  majorGroup      String?  @map("major_group")
+  majorName       String?  @map("major_name")
+  province        String?
+  enrollmentCount Int?     @map("enrollment_count")
+  isBreakthrough  Boolean  @default(false) @map("is_breakthrough")
+  notes           String?
+  sourceLink      String?  @map("source_link")
+  dataStatus      String?  @map("data_status")
+  workflowStatus  String   @default("草稿") @map("workflow_status")
+  createdById     String?  @map("created_by_id")
+  updatedById     String?  @map("updated_by_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([schoolId, year, province])
+  @@map("enrollment_plans")
+}
+
+model ExamArrangement {
+  id                    String   @id @default(cuid())
+  schoolId              String   @map("school_id")
+  school                School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year                  Int
+  preOrPostScore        String?  @map("pre_or_post_score")
+  registrationStartDate DateTime? @map("registration_start_date")
+  registrationEndDate   DateTime? @map("registration_end_date")
+  confirmationDate      DateTime? @map("confirmation_date")
+  writtenExamDate       DateTime? @map("written_exam_date")
+  interviewDate         DateTime? @map("interview_date")
+  peTestDate            DateTime? @map("pe_test_date")
+  resultDate            DateTime? @map("result_date")
+  examMode              String?  @map("exam_mode")
+  daysAfterGaokao       Int?     @map("days_after_gaokao")
+  notes                 String?
+  sourceLink            String?  @map("source_link")
+  workflowStatus        String   @default("草稿") @map("workflow_status")
+  createdById           String?  @map("created_by_id")
+  updatedById           String?  @map("updated_by_id")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@unique([schoolId, year])
+  @@map("exam_arrangements")
+}
+
+model ExamSubject {
+  id              String   @id @default(cuid())
+  schoolId        String   @map("school_id")
+  school          School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year            Int
+  majorGroup      String?  @map("major_group")
+  examStage       String?  @map("exam_stage")
+  subject         String
+  contentScope    String?  @map("content_scope")
+  questionTypes   String?  @map("question_types")
+  difficultyLevel String?  @map("difficulty_level")
+  sourceType      String?  @map("source_type")
+  sourceLink      String?  @map("source_link")
+  workflowStatus  String   @default("草稿") @map("workflow_status")
+  createdById     String?  @map("created_by_id")
+  updatedById     String?  @map("updated_by_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([schoolId, year, subject])
+  @@map("exam_subjects")
+}
+
+model QuestionRecall {
+  id              String   @id @default(cuid())
+  schoolId        String   @map("school_id")
+  school          School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year            Int
+  subject         String
+  questionType    String?  @map("question_type")
+  recalledQuestion String  @map("recalled_question")
+  answer          String?
+  difficulty      String?
+  sourceType      String?  @map("source_type")
+  credibilityNote String?  @map("credibility_note")
+  sourceLink      String?  @map("source_link")
+  workflowStatus  String   @default("草稿") @map("workflow_status")
+  createdById     String?  @map("created_by_id")
+  updatedById     String?  @map("updated_by_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([schoolId, year, subject])
+  @@map("question_recalls")
+}
+
+model ScoreLine {
+  id               String   @id @default(cuid())
+  schoolId         String   @map("school_id")
+  school           School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year             Int
+  province         String?
+  majorGroup       String?  @map("major_group")
+  lineType         String   @map("line_type")
+  score            Decimal? @db.Decimal(10, 2)
+  scoreDescription String?  @map("score_description")
+  sourceLink       String?  @map("source_link")
+  dataStatus       String?  @map("data_status")
+  workflowStatus   String   @default("草稿") @map("workflow_status")
+  createdById      String?  @map("created_by_id")
+  updatedById      String?  @map("updated_by_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@index([schoolId, year, province])
+  @@map("score_lines")
+}
+
+model PolicyChange {
+  id             String   @id @default(cuid())
+  schoolId       String   @map("school_id")
+  school         School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year           Int
+  changedItem    String   @map("changed_item")
+  oldRule        String?  @map("old_rule")
+  newRule        String?  @map("new_rule")
+  impactAnalysis String?  @map("impact_analysis")
+  sourceLink     String?  @map("source_link")
+  workflowStatus String   @default("草稿") @map("workflow_status")
+  createdById    String?  @map("created_by_id")
+  updatedById    String?  @map("updated_by_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([schoolId, year])
+  @@map("policy_changes")
+}
+
+model AdmissionProcess {
+  id                     String   @id @default(cuid())
+  schoolId               String   @map("school_id")
+  school                 School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year                   Int
+  registrationPlatform   String?  @map("registration_platform")
+  needPersonalStatement  Boolean? @map("need_personal_statement")
+  needCompetitionAward   Boolean? @map("need_competition_award")
+  needQualityArchive     Boolean? @map("need_quality_archive")
+  entryRule              String?  @map("entry_rule")
+  admissionFormula       String?  @map("admission_formula")
+  gaokaoWeight           String?  @map("gaokao_weight")
+  examWeight             String?  @map("exam_weight")
+  hasSingleSubjectWeight Boolean? @map("has_single_subject_weight")
+  peTestRequired         Boolean? @map("pe_test_required")
+  peTestScoring          String?  @map("pe_test_scoring")
+  sourceLink             String?  @map("source_link")
+  workflowStatus         String   @default("草稿") @map("workflow_status")
+  createdById            String?  @map("created_by_id")
+  updatedById            String?  @map("updated_by_id")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  @@unique([schoolId, year])
+  @@map("admission_process")
+}
+
+model Source {
+  id               String             @id @default(cuid())
+  title            String
+  url              String             @unique
+  sourceType       String             @map("source_type")
+  reliabilityLevel String             @map("reliability_level")
+  publisher        String?
+  publishDate      DateTime?          @map("publish_date")
+  accessStatus     SourceAccessStatus @default(UNKNOWN) @map("access_status")
+  note             String?
+  createdById      String             @map("created_by")
+  createdBy        User               @relation("SourceCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  bindings         SourceBinding[]
+
+  @@index([sourceType, reliabilityLevel])
+  @@map("sources")
+}
+
+model SourceBinding {
+  id         String   @id @default(cuid())
+  sourceId   String   @map("source_id")
+  source     Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  schoolId   String?  @map("school_id")
+  school     School?  @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  year       Int?
+  moduleType String   @map("module_type")
+  recordId   String   @map("record_id")
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([moduleType, recordId])
+  @@map("source_bindings")
+}
+
+model SchoolCompleteness {
+  id            String   @id @default(cuid())
+  schoolId      String   @map("school_id")
+  school        School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  moduleName    String   @map("module_name")
+  isCompleted   Boolean  @default(false) @map("is_completed")
+  missingCount  Int      @default(0) @map("missing_count")
+  missingFields String[] @default([]) @map("missing_fields")
+  note          String?
+  checkedById   String?  @map("checked_by")
+  checkedBy     User?    @relation("CompletenessChecker", fields: [checkedById], references: [id], onDelete: SetNull)
+  checkedAt     DateTime? @map("checked_at")
+  year          Int?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@index([schoolId, moduleName, year])
+  @@map("school_completeness")
+}
+
+model SchoolTag {
+  id          String              @id @default(cuid())
+  name        String              @unique
+  slug        String              @unique
+  category    String?
+  description String?
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+  schools     SchoolTagRelation[]
+
+  @@map("school_tags")
+}
+
+model SchoolTagRelation {
+  id        String    @id @default(cuid())
+  schoolId  String    @map("school_id")
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  tagId     String    @map("tag_id")
+  tag       SchoolTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  note      String?
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@unique([schoolId, tagId])
+  @@map("school_tag_relations")
+}
+
+model SchoolYearSummary {
+  id             String   @id @default(cuid())
+  year           Int
+  schoolId       String   @map("school_id")
+  school         School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  summary        String
+  changesSummary String?  @map("changes_summary")
+  riskSummary    String?  @map("risk_summary")
+  adviceSummary  String?  @map("advice_summary")
+  createdById    String?  @map("created_by_id")
+  updatedById    String?  @map("updated_by_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([schoolId, year])
+  @@map("school_year_summary")
+}
+
+model ChangeLog {
+  id           String           @id @default(cuid())
+  moduleType   String           @map("module_type")
+  recordId     String           @map("record_id")
+  actionType   ChangeActionType @map("action_type")
+  beforeData   Json?            @map("before_data")
+  afterData    Json?            @map("after_data")
+  operatorId   String           @map("operator_id")
+  operatorName String           @map("operator_name")
+  operator     User             @relation("ChangeOperator", fields: [operatorId], references: [id], onDelete: Restrict)
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  @@index([moduleType, recordId])
+  @@map("change_logs")
+}
+
+model ReviewRecord {
+  id           String       @id @default(cuid())
+  moduleType   String       @map("module_type")
+  recordId     String       @map("record_id")
+  reviewStatus ReviewStatus @default(PENDING) @map("review_status")
+  reviewNote   String?      @map("review_note")
+  reviewerId   String?      @map("reviewer_id")
+  reviewer     User?        @relation("ReviewReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?    @map("reviewed_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  @@index([moduleType, recordId])
+  @@map("review_records")
+}
+
+model Product {
+  id             String           @id @default(cuid())
+  productName    String           @map("product_name")
+  academicYear   String?          @map("academic_year")
+  positioning    String?          @map("positioning")
+  coverImage     String?          @map("cover_image")
+  targetAudience String?          @map("target_audience")
+  pricingNotes   String?          @map("pricing_notes")
+  status         String           @default("草稿")
+  note           String?
+  createdById    String?          @map("created_by_id")
+  updatedById    String?          @map("updated_by_id")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  sections       ProductSection[]
+
+  @@unique([productName, academicYear])
+  @@map("products")
+}
+
+model ProductSection {
+  id          String   @id @default(cuid())
+  productId   String   @map("product_id")
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sectionKey  String   @map("section_key")
+  sectionName String   @map("section_name")
+  content     String
+  contentType String   @default("markdown") @map("content_type")
+  sortOrder   Int      @default(0) @map("sort_order")
+  sourceLink  String?  @map("source_link")
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([productId, sectionKey])
+  @@map("product_sections")
+}
+
+model SchoolAssignment {
+  id        String   @id @default(cuid())
+  schoolId  String   @map("school_id")
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([schoolId, userId])
+  @@map("school_assignments")
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String @map("provider_account_id")
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  sessionToken String   @id @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+  @@map("verification_tokens")
+}
